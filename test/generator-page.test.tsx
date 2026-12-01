@@ -128,14 +128,3 @@ test("a new marketplace draft keeps the edited draft it replaced and can swap ba
   expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", draftFor.etsy.title);
   expect(requests).toEqual(["ebay", "etsy"]);
 });
-
-test("clearing the studio discards the restorable draft", async () => {
-  stubGenerationService();
-  await generateEditedEbayThenEtsyDraft();
-  expect(screen.getByRole("button", { name: "Restore previous draft" })).toBeDefined();
-
-  fireEvent.click(screen.getByRole("button", { name: "New item" }));
-
-  expect(screen.queryByRole("button", { name: "Restore previous draft" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Etsy draft" })).toBeNull();
-});

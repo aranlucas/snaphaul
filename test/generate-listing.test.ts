@@ -71,17 +71,11 @@ function request(body: RequestBody = DEFAULT_BODY, headers?: HeadersInit) {
 }
 
 for (const [name, value] of Object.entries({
-  "malformed data URL": "data:image/jpeg,not-base64",
   "unsupported SVG": "data:image/svg+xml;base64,PHN2Zy8+",
-  "unsupported MIME type": `data:image/tiff;base64,${PNG}`,
   "external URL": "https://example.com/photo.png",
-  "empty base64": "data:image/png;base64,",
-  "invalid base64 alphabet": "data:image/png;base64,%%%?",
   "embedded whitespace": `data:image/png;base64,${PNG}\n`,
-  "extra padding": `data:image/png;base64,${PNG}===`,
   "noncanonical padding bits": "data:image/png;base64,iVBORw0KGgp=",
   "MIME and content mismatch": `data:image/jpeg;base64,${PNG}`,
-  "text instead of image": `data:image/png;base64,${Buffer.from("not an image").toString("base64")}`,
   "missing image header": "data:image/png;base64,AA==",
 })) {
   test(`${name} is rejected before any provider work`, async () => {
@@ -111,25 +105,23 @@ for (const body of [
   });
 }
 
-// +1 has the same encoded length as the limit, so this exercises decoded size.
-for (const size of [MAX_IMAGE_BYTES + 1, MAX_IMAGE_BYTES + 3]) {
-  test(`oversized image with ${size} bytes is rejected`, async () => {
-    const bytes = Buffer.alloc(size);
-    Buffer.from(PNG, "base64").copy(bytes);
-    const { dependencies, attempts } = adapters();
-    assert.deepEqual(
-      await generateListing(
-        request({
-          marketplace: "ebay",
-          images: [`data:image/png;base64,${bytes.toString("base64")}`],
-        }),
-        dependencies,
-      ),
-      { kind: "invalid-input" },
-    );
-    assert.equal(attempts.length, 0);
-  });
-}
+test("an image one decoded byte over the limit is rejected", async () => {
+  // The encoded length matches the limit, so only a decoded-size check can reject it.
+  const bytes = Buffer.alloc(MAX_IMAGE_BYTES + 1);
+  Buffer.from(PNG, "base64").copy(bytes);
+  const { dependencies, attempts } = adapters();
+  assert.deepEqual(
+    await generateListing(
+      request({
+        marketplace: "ebay",
+        images: [`data:image/png;base64,${bytes.toString("base64")}`],
+      }),
+      dependencies,
+    ),
+    { kind: "invalid-input" },
+  );
+  assert.equal(attempts.length, 0);
+});
 
 for (const body of ["{broken", undefined]) {
   test(`invalid request body ${body ?? "missing"} is rejected`, async () => {

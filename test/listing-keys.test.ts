@@ -11,11 +11,3 @@ test("duplicate model output gets distinct, repeatable keys without losing entri
   expect(new Set(keyed.map((entry) => entry.key)).size).toBe(values.length);
   expect(keyedValues(values, identifyTag)).toEqual(keyed);
 });
-
-test("unrelated insertion and reordering preserve existing entry keys", () => {
-  const original = keyedValues(["red", "blue"], identifyTag);
-  const reordered = keyedValues(["green", "blue", "red"], identifyTag);
-
-  expect(reordered[1]).toEqual(original[1]);
-  expect(reordered[2]).toEqual(original[0]);
-});

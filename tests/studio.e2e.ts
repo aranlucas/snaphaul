@@ -15,7 +15,7 @@ const listing = {
   photo_notes: ["Blue fabric"],
 };
 
-test("seller prepares, edits and copies a draft, recovers from failure, then clears the item", async ({
+test("seller prepares, edits and copies a draft, recovers from failure, then starts a new item", async ({
   app,
   browser,
   screen,
@@ -38,13 +38,19 @@ test("seller prepares, edits and copies a draft, recovers from failure, then cle
     const input = z
       .object({
         marketplace: z.string(),
-        brand: z.string(),
+        brand: z.string().optional(),
         images: z.array(z.string()),
       })
       .parse(JSON.parse(route.request.postData ?? "{}"));
 
-    expect(input.marketplace).toBe("etsy");
-    expect(input.brand).toBe("Fixture Brand");
+    if (calls <= 3) {
+      expect(input.marketplace).toBe("etsy");
+      expect(input.brand).toBe("Fixture Brand");
+    } else {
+      expect(input.marketplace).toBe("ebay");
+      expect(input.brand).toBeUndefined();
+    }
+
     expect(input.images).toHaveLength(1);
     expect(input.images[0]).toMatch(/^data:image\/jpeg;base64,/);
 
@@ -89,4 +95,10 @@ test("seller prepares, edits and copies a draft, recovers from failure, then cle
   await expect(screen.getByText("0 photos added.")).toBeVisible();
   await expect(screen.getByLabel("Brand", { exact: true })).toHaveValue("");
   await expect(screen.getByRole("heading", "Etsy draft")).not.toBeVisible();
+  await browser.locator('input[type="file"]').setInputFiles("tests/fixtures/item.png");
+  await expect(screen.getByText("1 photo added.")).toBeVisible();
+  await screen.getByRole("button", "Generate my listing").tap();
+  await expect(screen.getByRole("heading", "eBay draft")).toBeVisible();
+  await expect(screen.getByRole("button", "Restore previous draft")).not.toBeVisible();
+  expect(calls).toBe(4);
 });
