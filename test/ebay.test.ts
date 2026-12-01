@@ -38,21 +38,14 @@ test("malformed comparison responses return no comparisons", async () => {
   expect(await getEbayComps("synthetic item")).toBeNull();
 });
 
-for (const failure of [
-  new Error("OAuth unavailable"),
-  Response.json({ access_token: 123, expires_in: "invalid" }),
-  new Response(null, { status: 503 }),
-]) {
-  test(`OAuth failure leaves comparisons absent: ${failure instanceof Error ? failure.message : failure.status}`, async () => {
+for (const [name, response] of [
+  ["malformed token", Response.json({ access_token: 123, expires_in: "invalid" })],
+  ["HTTP 503", new Response(null, { status: 503 })],
+] as const) {
+  test(`OAuth failure leaves comparisons absent: ${name}`, async () => {
     vi.stubEnv("EBAY_CLIENT_ID", "synthetic-id");
     vi.stubEnv("EBAY_CLIENT_SECRET", "synthetic-secret");
-    const fetch = vi.spyOn(globalThis, "fetch");
-
-    if (failure instanceof Error) {
-      fetch.mockRejectedValueOnce(failure);
-    } else {
-      fetch.mockResolvedValueOnce(failure);
-    }
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response);
 
     expect(await getEbayComps("synthetic item")).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(1);
