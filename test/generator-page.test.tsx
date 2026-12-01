@@ -1,8 +1,8 @@
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import GeneratorPage from "@/app/app/page";
-import { PhotoPreparation } from "@/app/components/photo-preparation";
+import { PhotoPreparation, type PreparePhoto } from "@/app/components/photo-preparation";
 
 test("leaving the photo drop zone for a non-DOM target clears its active state", () => {
   render(<GeneratorPage />);
@@ -76,10 +76,11 @@ function stubGenerationService() {
   return requests;
 }
 
-async function generateEditedEbayThenEtsyDraft() {
+const jpeg = "data:image/jpeg;base64,/9j/2wBD";
+
+function renderStudio(prepare: PreparePhoto = () => Promise.resolve(jpeg)) {
   const { container } = render(
-    // jsdom has no canvas; a synthetic JPEG data URL stands in for compression.
-    <PhotoPreparation value={() => Promise.resolve("data:image/jpeg;base64,/9j/2wBD")}>
+    <PhotoPreparation value={prepare}>
       <GeneratorPage />
     </PhotoPreparation>,
   );
@@ -90,9 +91,14 @@ async function generateEditedEbayThenEtsyDraft() {
     throw new TypeError("Missing photo input");
   }
 
-  fireEvent.change(input, {
-    target: { files: [new File(["synthetic"], "item.png", { type: "image/png" })] },
-  });
+  return (...names: string[]) =>
+    fireEvent.change(input, {
+      target: { files: names.map((name) => new File(["synthetic"], name, { type: "image/png" })) },
+    });
+}
+
+async function generateEditedEbayThenEtsyDraft() {
+  renderStudio()("item.png");
   await screen.findByText("1 photo added.");
   fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
   await screen.findByRole("heading", { name: "eBay draft" });
@@ -127,4 +133,62 @@ test("a new marketplace draft keeps the edited draft it replaced and can swap ba
   expect(screen.getByRole("heading", { name: "Etsy draft" })).toBeDefined();
   expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", draftFor.etsy.title);
   expect(requests).toEqual(["ebay", "etsy"]);
+});
+
+test("clearing an upload drops its pending photos and keeps the next batch busy", async () => {
+  const oldPhoto = Promise.withResolvers<string>();
+  const newPhoto = Promise.withResolvers<string>();
+
+  const prepare = vi
+    .fn<PreparePhoto>()
+    .mockReturnValueOnce(oldPhoto.promise)
+    .mockReturnValueOnce(newPhoto.promise);
+
+  const select = renderStudio(prepare);
+  select("first.png", "second.png");
+  expect(prepare).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "New item" }));
+  select("replacement.png");
+  await act(async () => {
+    oldPhoto.resolve(jpeg);
+    await oldPhoto.promise;
+  });
+  expect(prepare.mock.calls.map(([file]) => file.name)).toEqual(["first.png", "replacement.png"]);
+  expect(
+    screen.getByText("Preparing your photos. You can clear the studio to stop."),
+  ).toBeDefined();
+  await act(async () => {
+    newPhoto.resolve(jpeg);
+    await newPhoto.promise;
+  });
+  expect(screen.getByText("1 photo added.")).toBeDefined();
+  expect(screen.getByAltText("View 1: replacement.png")).toBeDefined();
+});
+
+test("a canceled generation cannot exhaust the allowance or finish its replacement", async () => {
+  const oldRequest = Promise.withResolvers<Response>();
+  const newRequest = Promise.withResolvers<Response>();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockReturnValueOnce(oldRequest.promise).mockReturnValueOnce(newRequest.promise),
+  );
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  await act(async () => {
+    oldRequest.resolve(Response.json({ error: "Old quota error" }, { status: 429 }));
+    await oldRequest.promise;
+  });
+  expect(screen.getByRole("region", { name: "Listing draft" }).getAttribute("aria-busy")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(async () => {
+    newRequest.reject(new Error("Offline"));
+    await Promise.allSettled([newRequest.promise]);
+  });
+  expect(screen.getByRole("alert").textContent).toContain("Offline");
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
 });
