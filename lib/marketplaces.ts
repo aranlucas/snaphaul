@@ -9,7 +9,7 @@ export const SellerDetailsSchema = z.object({
   notes: z.string().max(1000).optional(),
 });
 
-type SellerDetails = z.infer<typeof SellerDetailsSchema>;
+export type SellerDetails = z.infer<typeof SellerDetailsSchema>;
 
 export const MARKETPLACES = ["ebay", "etsy", "poshmark", "mercari"] as const;
 
