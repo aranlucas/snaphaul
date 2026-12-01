@@ -12,12 +12,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const APP_URL =
-  (process.env.APP_URL === "" ? undefined : process.env.APP_URL) ??
-  "https://snaphaul-ten.vercel.app";
+const defaultAppUrl = "https://snaphaul-ten.vercel.app";
+const configuredUrl = process.env.APP_URL;
+const appUrl = URL.parse(configuredUrl ?? "") ?? new URL(defaultAppUrl);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(APP_URL),
+  metadataBase: appUrl,
   title: "Snaphaul — Photos in, listing drafts out",
   description:
     "Turn item photos into editable eBay, Etsy, Poshmark, and Mercari listing drafts with titles, descriptions, tags and price suggestions. Free beta, no account needed.",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: "Snaphaul — Photos in, listing drafts out",
     description:
       "Turn item photos into editable marketplace listing drafts. Review, edit and copy. Free beta, no account needed.",
-    url: APP_URL,
+    url: appUrl,
     siteName: "Snaphaul",
     type: "website",
     images: [
