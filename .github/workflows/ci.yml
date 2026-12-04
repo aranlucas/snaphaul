@@ -46,6 +46,11 @@ jobs:
           - name: Test
             run: pnpm test
 
+          - name: Install Chromium headless shell
+            env:
+              PLAYWRIGHT_SKIP_BROWSER_GC: "1"
+            run: pnpm test:e2e:install --with-deps
+
       - name: Prove regressions reject the pre-audit route
         run: |
           cp app/api/generate/route.ts /tmp/fixed-route.ts
@@ -68,9 +73,6 @@ jobs:
 
       - name: Build production app
         run: pnpm build
-
-      - name: Install Chromium
-        run: pnpm exec e2e-web install chromium --with-deps
 
       - name: Browser journeys (offline fixtures, no model credentials)
         run: pnpm test:e2e
