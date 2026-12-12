@@ -38,7 +38,18 @@ export function useListingRequest() {
     requestRef.current = controller;
     setStatus({ phase: "pending" });
     let outcome: RequestStatus = { phase: "idle" };
-    const timeout = setTimeout(() => controller.abort(), 90000);
+
+    const timeout = setTimeout(() => {
+      if (requestRef.current !== controller) {
+        return;
+      }
+
+      requestRef.current = null;
+      controller.abort();
+      setError(
+        "This request took too long. You can try again. The earlier request may still finish.",
+      );
+    }, 90000);
 
     try {
       const res = await fetch("/api/generate", {
@@ -87,9 +98,8 @@ export function useListingRequest() {
 
       outcome = {
         phase: "failed",
-        message: controller.signal.aborted
-          ? "This request took too long. You can try again; the earlier request may still finish."
-          : e instanceof Error
+        message:
+          e instanceof Error
             ? e.message
             : "Couldn’t reach the service. Check your connection and try again.",
       };
