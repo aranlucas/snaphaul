@@ -45,16 +45,18 @@ const draftFor = {
 
 const RequestSchema = z.object({ marketplace: z.enum(["ebay", "etsy"]) });
 
-function stubGenerationService() {
+function stubGenerationService(firstResponse?: Promise<void>) {
   const requests: string[] = [];
 
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { marketplace } = RequestSchema.parse(JSON.parse(z.string().parse(init.body)));
 
-    requests.push(marketplace);
+    const requestNumber = requests.push(marketplace);
 
-    return Promise.resolve(
+    const ready = requestNumber === 1 ? firstResponse : undefined;
+
+    return Promise.resolve(ready).then(() =>
       Response.json({
         listing: {
           item_identification: "Synthetic item",
@@ -68,7 +70,7 @@ function stubGenerationService() {
           ...draftFor[marketplace],
         },
         comps: null,
-        remaining: 10 - requests.length,
+        remaining: 10 - requestNumber,
       }),
     );
   });
@@ -191,4 +193,34 @@ test("a canceled generation cannot exhaust the allowance or finish its replaceme
   });
   expect(screen.getByRole("alert").textContent).toContain("Offline");
   expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
+});
+
+test("a late success after New item cannot overwrite the replacement draft or its allowance", async () => {
+  const firstResponse = Promise.withResolvers<void>();
+  const requests = stubGenerationService(firstResponse.promise);
+
+  const select = renderStudio((file) =>
+    Promise.resolve(file.name === "original.png" ? jpeg : "data:image/jpeg;base64,/9j/2wBE"),
+  );
+
+  select("original.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  await screen.findByRole("button", { name: "Cancel" });
+  fireEvent.click(screen.getByRole("button", { name: "New item" }));
+  select("replacement.png");
+  await screen.findByAltText("View 1: replacement.png");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  fireEvent.change(await screen.findByLabelText(/^Title/), {
+    target: { value: "Edited replacement" },
+  });
+  expect(requests).toEqual(["ebay", "ebay"]);
+
+  await act(async () => {
+    firstResponse.resolve();
+    await firstResponse.promise;
+  });
+
+  expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", "Edited replacement");
+  expect(screen.getByText("8 of 10 generations left")).toBeDefined();
 });
