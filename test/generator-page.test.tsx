@@ -45,7 +45,7 @@ const draftFor = {
 
 const RequestSchema = z.object({ marketplace: z.enum(["ebay", "etsy"]) });
 
-function stubGenerationService(firstResponse?: Promise<void>) {
+function stubGenerationService(...responses: (Promise<void> | undefined)[]) {
   const requests: string[] = [];
 
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -54,7 +54,7 @@ function stubGenerationService(firstResponse?: Promise<void>) {
 
     const requestNumber = requests.push(marketplace);
 
-    const ready = requestNumber === 1 ? firstResponse : undefined;
+    const ready = responses[requestNumber - 1];
 
     return Promise.resolve(ready).then(() =>
       Response.json({
@@ -222,5 +222,73 @@ test("a late success after New item cannot overwrite the replacement draft or it
   });
 
   expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", "Edited replacement");
+  expect(screen.getByText("8 of 10 generations left")).toBeDefined();
+});
+
+test("a timed-out generation cannot replace edits, and a retry keeps them restorable", async () => {
+  const late = Promise.withResolvers<void>();
+  const requests = stubGenerationService(undefined, late.promise);
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: "Edited jacket" } });
+
+  vi.useFakeTimers();
+
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Etsy" }));
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
+  } finally {
+    vi.useRealTimers();
+  }
+
+  await act(async () => {
+    late.resolve();
+    await late.promise;
+  });
+  expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", "Edited jacket");
+  expect(screen.getByText("9 of 10 generations left")).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toContain("took too long");
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "Etsy draft" });
+  expect(requests).toEqual(["ebay", "etsy", "etsy"]);
+  expect(screen.getByText("7 of 10 generations left")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Restore previous draft" }));
+  expect(screen.getByLabelText(/^Title/)).toHaveProperty("value", "Edited jacket");
+});
+
+test("a late response cannot end the retry that replaced it", async () => {
+  const late = Promise.withResolvers<void>();
+  const retry = Promise.withResolvers<void>();
+  const requests = stubGenerationService(late.promise, retry.promise);
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  vi.useFakeTimers();
+
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await act(async () => {
+    late.resolve();
+    await late.promise;
+  });
+  expect(requests).toEqual(["ebay", "ebay"]);
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+  expect(screen.queryByText("9 of 10 generations left")).toBeNull();
+  expect(screen.queryByLabelText(/^Title/)).toBeNull();
+
+  retry.resolve();
+  await screen.findByLabelText(/^Title/);
   expect(screen.getByText("8 of 10 generations left")).toBeDefined();
 });
