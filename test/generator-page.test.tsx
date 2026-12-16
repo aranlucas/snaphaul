@@ -188,10 +188,47 @@ test("a canceled generation cannot exhaust the allowance or finish its replaceme
   );
   expect(screen.queryByRole("alert")).toBeNull();
   await act(async () => {
-    newRequest.reject(new Error("Offline"));
+    newRequest.reject(new TypeError("Failed to fetch"));
     await Promise.allSettled([newRequest.promise]);
   });
-  expect(screen.getByRole("alert").textContent).toContain("Offline");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Couldn’t reach the service. Check your connection and try again.",
+  );
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
+});
+
+// Vercel's own 413 and 504 pages are text, so they can't carry the route's JSON error.
+test.each([
+  {
+    page: "Vercel's 413 text page",
+    response: new Response("Request Entity Too Large\n\nFUNCTION_PAYLOAD_TOO_LARGE\n", {
+      status: 413,
+    }),
+    message: "These photos are too large to send together. Remove one and try again.",
+  },
+  {
+    page: "Vercel's 504 text page",
+    response: new Response(
+      "An error occurred with your deployment\n\nFUNCTION_INVOCATION_TIMEOUT\n",
+      { status: 504 },
+    ),
+    message: "Generating took too long. Try again.",
+  },
+  {
+    page: "the route's own JSON 413",
+    response: Response.json({ error: "Request is too large" }, { status: 413 }),
+    message: "Request is too large",
+  },
+])("$page tells the seller what went wrong and offers a retry", async ({ response, message }) => {
+  vi.stubGlobal("fetch", () => Promise.resolve(response));
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+
+  const alert = await screen.findByRole("alert");
+
+  expect(alert.textContent).toContain(message);
+  expect(alert.textContent).not.toMatch(/JSON|Unexpected token/);
   expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
 });
 
