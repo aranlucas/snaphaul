@@ -14,7 +14,7 @@ const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_IMAGE_BYTES / 3);
 
 type Image = { data: Uint8Array; mediaType: string };
 
-type GenerationDependencies = {
+export type GenerationDependencies = {
   models: readonly string[];
   generate: (input: { model: string; prompt: string; images: Image[] }) => Promise<Listing>;
   getComps: (title: string) => Promise<Comps | null>;

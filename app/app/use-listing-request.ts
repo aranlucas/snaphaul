@@ -5,11 +5,38 @@ import type { Marketplace, SellerDetails } from "@/lib/marketplaces";
 
 const GenerationErrorSchema = z.object({ error: z.string().optional() });
 
+const FAILED = "Couldn’t generate a draft. Try again.";
+
+const OFFLINE = "Couldn’t reach the service. Check your connection and try again.";
+
+// Vercel answers these itself, with a text page instead of the route's JSON:
+// bodies over its request limit, and functions that run past maxDuration.
+const PLATFORM_FAILURES = new Map([
+  [413, "These photos are too large to send together. Remove one and try again."],
+  [504, "Generating took too long. Try again."],
+]);
+
+/** A failure whose message is written for the seller, unlike parser or network errors. */
+class ListingRequestError extends Error {}
+
 type Generation = z.infer<typeof GenerationResponseSchema>;
 
 type GenerationInput = SellerDetails & { marketplace: Marketplace; images: string[] };
 
 type RequestStatus = { phase: "idle" | "pending" } | { phase: "failed"; message: string };
+
+async function postListingRequest(input: GenerationInput, signal: AbortSignal) {
+  try {
+    return await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new ListingRequestError(OFFLINE);
+  }
+}
 
 export function useListingRequest() {
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -52,14 +79,8 @@ export function useListingRequest() {
     }, 90000);
 
     try {
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify(input),
-      });
-
-      const response: unknown = await res.json();
+      const res = await postListingRequest(input, controller.signal);
+      const response: unknown = await res.json().catch(() => null);
 
       if (requestRef.current !== controller) {
         return;
@@ -71,17 +92,17 @@ export function useListingRequest() {
         }
 
         const failure = GenerationErrorSchema.safeParse(response);
-        throw new Error(
+        throw new ListingRequestError(
           failure.success && failure.data.error
             ? failure.data.error
-            : "Couldn’t generate a draft. Try again.",
+            : (PLATFORM_FAILURES.get(res.status) ?? FAILED),
         );
       }
 
       const parsed = GenerationResponseSchema.safeParse(response);
 
       if (!parsed.success) {
-        throw new Error("The response was incomplete. Try again.");
+        throw new ListingRequestError("The response was incomplete. Try again.");
       }
 
       const data = parsed.data;
@@ -96,13 +117,7 @@ export function useListingRequest() {
         return;
       }
 
-      outcome = {
-        phase: "failed",
-        message:
-          e instanceof Error
-            ? e.message
-            : "Couldn’t reach the service. Check your connection and try again.",
-      };
+      outcome = { phase: "failed", message: e instanceof ListingRequestError ? e.message : FAILED };
     } finally {
       clearTimeout(timeout);
 
