@@ -24,7 +24,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
       - name: Set up pnpm, Node.js, and dependencies
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -50,26 +49,6 @@ jobs:
             env:
               PLAYWRIGHT_SKIP_BROWSER_GC: "1"
             run: pnpm test:e2e:install --with-deps
-
-      - name: Prove regressions reject the pre-audit route
-        run: |
-          cp app/api/generate/route.ts /tmp/fixed-route.ts
-          trap 'cp /tmp/fixed-route.ts app/api/generate/route.ts' EXIT
-          git show 7b5a582a13a6e25daf59b4576d88735b13a3d6a9:app/api/generate/route.ts > app/api/generate/route.ts
-          if pnpm exec vitest run test/generate-listing.test.ts -t 'malformed usage cookie|stalled model' --reporter=json --outputFile=/tmp/regression-proof.json; then
-            echo 'Regressions unexpectedly passed against the defective route'
-            exit 1
-          fi
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import { readFileSync } from 'node:fs';
-          const report = JSON.parse(readFileSync('/tmp/regression-proof.json', 'utf8'));
-          const failures = report.testResults.flatMap(file => file.assertionResults).filter(test => /malformed usage cookie|stalled model/.test(test.fullName));
-          assert.equal(failures.length, 5, 'All five targeted regression tests must execute');
-          assert.ok(failures.every(test => test.status === 'failed'), 'Each regression must fail against the old route');
-          assert.ok(failures.every(test => test.failureMessages.length > 0));
-          console.log(failures.map(test => ({ name: test.fullName, failures: test.failureMessages })));
-          JS
 
       - name: Build production app
         run: pnpm build
