@@ -65,10 +65,11 @@ return 400 (or 413 for oversized bodies) before any model call, without echoing
 photo data. The module tries the configured model or free fallback models and
 preserves a valid listing if optional comparisons fail. The route sets an HTTP-only
 anonymous counter cookie. Photos and typed details are sent to OpenRouter for
-generation; the application does not persist them. On Vercel deployments, Vercel
-BotID (Basic) checks each request first: a bot verdict gets 403 before the
-allowance or a model is touched, and a failed check is logged and let through.
-Local and CI builds skip BotID. See the built-in
+generation; the application does not persist them, but OpenRouter forwards them
+to the model's provider, and free-model providers may retain them or train on
+them. On Vercel deployments, Vercel BotID (Basic) checks each request first: a
+bot verdict gets 403 before the allowance or a model is touched, and a failed
+check is logged and let through. Local and CI builds skip BotID. See the built-in
 [privacy policy](app/privacy/page.tsx) and [terms](app/terms/page.tsx) for the
 beta boundary.
 
