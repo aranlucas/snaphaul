@@ -85,6 +85,5 @@ and `pnpm test:e2e`. The pinned tester-army/e2e web journey uses synthetic photo
 controlled API responses and clipboard fixtures without model credentials. On a
 fresh Linux machine, install the pinned Chromium headless shell and system
 libraries with `pnpm test:e2e:install --with-deps`, then run `pnpm build` and
-`pnpm test:e2e`. CI uploads browser failure evidence and verifies the regressions
-fail against the pre-audit route. Failed generation or invalid input does not update
-the cookie allowance; only a successfully generated listing is counted.
+`pnpm test:e2e`. CI uploads browser failure evidence. Failed generation or invalid
+input does not update the cookie allowance. Only a successfully generated listing is counted.
