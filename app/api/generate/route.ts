@@ -1,5 +1,5 @@
 import { checkBotId } from "botid/server";
-import { generateObject } from "ai";
+import { generateText, Output } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { botProtection } from "../../../lib/bot-protection";
 import { SYSTEM_PROMPT } from "../../../lib/marketplaces";
@@ -31,10 +31,10 @@ export const POST = createGenerateHandler({
 
     const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 
-    const result = await generateObject({
+    const result = await generateText({
       model: openrouter(model),
-      schema: ListingSchema,
-      system: SYSTEM_PROMPT,
+      output: Output.object({ schema: ListingSchema }),
+      instructions: SYSTEM_PROMPT,
       messages: [
         {
           role: "user",
@@ -52,7 +52,7 @@ export const POST = createGenerateHandler({
       abortSignal: AbortSignal.timeout(9000),
     });
 
-    return result.object;
+    return result.output;
   },
   getComps: getEbayComps,
 });
