@@ -82,10 +82,11 @@ Run `pnpm run check` to lint, verify formatting, check types and run Vitest once
 The tests use synthetic images and mocked model and comparison adapters in Node
 and jsdom. No API credentials or browser installation are needed.
 
-CI runs these checks in parallel, then runs a production build and
-`pnpm test:e2e`. The pinned tester-army/e2e web journey uses synthetic photos,
-controlled API responses and clipboard fixtures without model credentials. On a
-fresh Linux machine, install the pinned Chromium headless shell and system
-libraries with `pnpm test:e2e:install --with-deps`, then run `pnpm build` and
-`pnpm test:e2e`. CI uploads browser failure evidence. Failed generation or invalid
+Run `pnpm run check:ci` for the full CI suite (about 22 seconds on macOS with
+Chromium cached). It runs `check`, installs the Chromium headless shell, builds
+the production app and runs the browser journey. On fresh Linux hosts, first run
+`pnpm test:e2e:install --with-deps` for system libraries. Fixtures replace live
+OpenRouter and eBay calls. This does not exercise deployed BotID or upload CI artifacts.
+
+CI uploads browser failure evidence. Failed generation or invalid
 input does not update the cookie allowance. Only a successfully generated listing is counted.

@@ -35,3 +35,11 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 - Protect contracts, not incidental internal structure.
 - Distinguish temporary development scaffolding from checks worth maintaining.
 - Never delete or weaken a failing test just to make the suite pass.
+
+## Local verification
+
+Run `pnpm run check:ci` for the full CI suite (about 22 seconds on macOS with
+Chromium cached). It runs `check`, installs the Chromium headless shell, builds
+the production app and runs the browser journey. On fresh Linux hosts, first run
+`pnpm test:e2e:install --with-deps` for system libraries. Fixtures replace live
+OpenRouter and eBay calls. This does not exercise deployed BotID or upload CI artifacts.
