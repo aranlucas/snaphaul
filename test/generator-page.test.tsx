@@ -40,7 +40,14 @@ test("moving within the photo drop zone keeps its active state", () => {
 
 const draftFor = {
   ebay: { title: "Blue jacket for eBay", tags: ["jacket"] },
-  etsy: { title: "Vintage blue jacket for Etsy", tags: ["vintage jacket"] },
+  etsy: {
+    title: "Vintage blue jacket for Etsy",
+    tags: [
+      "vintage denim jackets",
+      "vintage denim jacket",
+      ...Array.from({ length: 12 }, (_, i) => `tag ${i}`),
+    ],
+  },
 };
 
 const RequestSchema = z.object({ marketplace: z.enum(["ebay", "etsy"]) });
@@ -328,4 +335,15 @@ test("a late response cannot end the retry that replaced it", async () => {
   retry.resolve();
   await screen.findByLabelText(/^Title/);
   expect(screen.getByText("8 of 10 generations left")).toBeDefined();
+});
+
+test("Etsy flags excess tags and long phrases until the seller removes them", async () => {
+  stubGenerationService();
+  await generateEditedEbayThenEtsyDraft();
+  expect(screen.getByText("14 / 13 tags · Over the Etsy limit")).toBeDefined();
+  expect(screen.getByText("vintage denim jackets · Over 20 characters")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Remove tag vintage denim jackets" }));
+  expect(screen.getByText("13 / 13 tags")).toBeDefined();
+  expect(screen.getByText("vintage denim jacket")).toBeDefined();
+  expect(screen.queryByText(/Over 20 characters/)).toBeNull();
 });
