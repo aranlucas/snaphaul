@@ -11,10 +11,10 @@ starting, honor its STOP conditions, and update its row here when done.
 | Plan | Title                                                                                   | Priority | Effort | Depends on | Status                                         |
 | ---- | --------------------------------------------------------------------------------------- | -------- | ------ | ---------- | ---------------------------------------------- |
 | 001  | [A new draft never silently discards the seller's edits](001-restore-replaced-draft.md) | P1       | M      | none       | DONE (branch `improve/restore-replaced-draft`) |
-| 002  | [Generated prices are positive and consistent](002-normalize-model-prices.md)           | P2       | S      | none       | TODO                                           |
-| 003  | [Flag marketplace tag limits before copying](003-etsy-tag-limits.md)                    | P2       | M      | 001        | TODO                                           |
+| 002  | [Generated prices are positive and consistent](002-normalize-model-prices.md)           | P2       | S      | none       | DONE                                           |
+| 003  | [Flag marketplace tag limits before copying](003-etsy-tag-limits.md)                    | P2       | M      | 001        | DONE                                           |
 | 004  | [Show the real remaining allowance on load](004-show-allowance-on-load.md)              | P3       | M      | 001        | TODO                                           |
-| 005  | [Replace the deprecated `generateObject` call](005-migrate-generate-object.md)          | P3       | S      | none       | TODO                                           |
+| 005  | [Replace the deprecated `generateObject` call](005-migrate-generate-object.md)          | P3       | S      | none       | DONE                                           |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with a one-line reason) | REJECTED (with a one-line rationale)
 

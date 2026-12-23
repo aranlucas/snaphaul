@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "check": "pnpm lint && pnpm format:check && pnpm run typecheck && pnpm test",
+    "check:ci": "pnpm run check && pnpm test:e2e:install && pnpm build && pnpm test:e2e",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
     "format": "oxfmt",

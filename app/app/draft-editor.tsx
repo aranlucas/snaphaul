@@ -42,7 +42,8 @@ export function DraftEditor({
 }: DraftEditorProps) {
   const { listing, marketplace: listingFor, comps } = draft;
   const { copy, copied, copyNotice } = clipboard;
-  const titleLimit = MARKETPLACE_CONFIG[listingFor].titleLimit;
+  const { titleLimit, tagLimit, name } = MARKETPLACE_CONFIG[listingFor];
+  const overCount = tagLimit?.count !== undefined && listing.tags.length > tagLimit.count;
 
   function copyButton(label: string, text: string) {
     return (
@@ -64,7 +65,7 @@ export function DraftEditor({
     <div className="listing-editor">
       <div className="editor-heading">
         <div>
-          <h2>{MARKETPLACE_CONFIG[listingFor].name} draft</h2>
+          <h2>{name} draft</h2>
           <p>Ready for your final say.</p>
         </div>
         {copyButton("Full listing", fullListingText(listing))}
@@ -164,10 +165,38 @@ export function DraftEditor({
           <h3>Tags & keywords</h3>
           {copyButton("Tags", listing.tags.join(", "))}
         </div>
+        {tagLimit?.count !== undefined && (
+          <p className={overCount ? "fine limit-warning" : "fine"}>
+            {listing.tags.length} / {tagLimit.count} tags
+            {overCount && ` · Over the ${name} limit`}
+          </p>
+        )}
         <ul className="tag-list">
-          {keyedValues(listing.tags, (tag) => tag).map(({ key, value }) => (
-            <li key={key}>{value}</li>
-          ))}
+          {keyedValues(listing.tags, (tag) => tag).map(({ key, value }, index) => {
+            const tooLong = tagLimit?.length !== undefined && value.length > tagLimit.length;
+
+            return (
+              <li key={key}>
+                <span className={tooLong ? "limit-warning" : undefined}>
+                  {value}
+                  {tooLong && ` · Over ${String(tagLimit.length)} characters`}
+                </span>
+                {tagLimit && (
+                  <button
+                    type="button"
+                    className="ms-1 size-6 cursor-pointer rounded hover:underline"
+                    disabled={loading}
+                    aria-label={`Remove tag ${value}`}
+                    onClick={() =>
+                      onEdit({ ...listing, tags: listing.tags.filter((_, i) => i !== index) })
+                    }
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
       <aside className="price-guidance">

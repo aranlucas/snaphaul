@@ -157,6 +157,11 @@ export async function generateListing(
       continue;
     }
 
+    const [a, b] = listing.price_range;
+    const [low, high] = a <= b ? [a, b] : [b, a];
+    listing.price_range = [low, high];
+    listing.price_suggested = Math.min(high, Math.max(low, listing.price_suggested));
+
     // Provider diagnostics may contain input or credentials. Keep them out of
     // client errors; likewise, never echo invalid photo data in validation errors.
     // oxlint-disable-next-line eslint/no-await-in-loop -- Fetch optional comparisons only for the first successful provider.

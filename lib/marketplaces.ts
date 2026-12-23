@@ -18,8 +18,11 @@ export type Marketplace = (typeof MARKETPLACES)[number];
 type MarketplaceConfig = {
   name: string;
   titleLimit: number;
+  tagLimit?: { count?: number; length?: number };
   guidance: string;
 };
+
+const etsyTagLimit = { count: 13, length: 20 };
 
 export const MARKETPLACE_CONFIG: Record<Marketplace, MarketplaceConfig> = {
   ebay: {
@@ -35,9 +38,10 @@ export const MARKETPLACE_CONFIG: Record<Marketplace, MarketplaceConfig> = {
   etsy: {
     name: "Etsy",
     titleLimit: 140,
+    tagLimit: etsyTagLimit,
     guidance: `Etsy best practices:
 - Title: long-tail keyword phrases buyers actually search, most important keywords first.
-- 13 tags of up to 20 chars each, multi-word long-tail phrases, no repeated single words.
+- ${etsyTagLimit.count} tags of up to ${etsyTagLimit.length} chars each, multi-word long-tail phrases, no repeated single words.
 - Description: warm and human but keyword-rich first paragraph (Etsy indexes it), then details, measurements, condition, care.
 - Only suggest this fits Etsy if the item is vintage (20+ years), handmade, or a craft supply; note this in category.`,
   },
