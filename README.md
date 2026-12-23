@@ -34,11 +34,13 @@ the URL it prints: normally [https://snaphaul.localhost](https://snaphaul.localh
 with a branch prefix in linked worktrees. The first run may ask for `sudo` to bind
 port 443 and trust a local certificate. Build for production with `pnpm build`.
 
-The API route needs a server-side OpenRouter key. Copy it into your local
-environment before generating a listing:
+The API route needs a server-side OpenRouter key. `pnpm dev` checks the variables in
+[.env.schema](.env.schema) with [Varlock](https://varlock.dev) and gets the key from
+Infisical through `devsecrets`, a script in the maintainer's homelab repo. Without it,
+supply the key yourself:
 
 ```bash
-OPENROUTER_API_KEY=... pnpm dev
+NO_DEVSECRETS=true OPENROUTER_API_KEY=... pnpm dev
 ```
 
 Supported settings:
