@@ -15,8 +15,8 @@ export const ListingSchema = z.object({
   item_specifics: z.array(z.object({ name: z.string(), value: z.string() })),
   tags: z.array(z.string()),
   category: z.string().describe("Suggested category path"),
-  price_suggested: z.number(),
-  price_range: z.tuple([z.number(), z.number()]),
+  price_suggested: z.number().positive(),
+  price_range: z.tuple([z.number().positive(), z.number().positive()]),
   price_reasoning: z
     .string()
     .describe("Short reasoning based on brand, condition, and typical resale value"),

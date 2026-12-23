@@ -251,6 +251,50 @@ test("malformed model output falls back instead of returning an invalid listing"
   assert.equal(calls, 2);
 });
 
+test.each([
+  { range: [15, 5], suggestion: 10, expected: 10 },
+  { range: [5, 15], suggestion: 2, expected: 5 },
+  { range: [5, 15], suggestion: 25, expected: 15 },
+] as const)(
+  "normalizes $suggestion with range $range without retrying",
+  async ({ range, suggestion, expected }) => {
+    const { dependencies } = adapters({
+      models: ["only"],
+      generate: () =>
+        Promise.resolve<Listing>({
+          ...listing,
+          price_range: [...range],
+          price_suggested: suggestion,
+        }),
+    });
+
+    assert.deepEqual(await generateListing(request(), dependencies), {
+      kind: "generated",
+      listing: { ...listing, price_suggested: expected },
+      comps: null,
+    });
+  },
+);
+
+test.each([
+  { price_suggested: -1 },
+  { price_range: [0, 15] },
+  { price_range: [5, -1] },
+] satisfies Partial<Listing>[])("falls back on invalid prices %j", async (prices) => {
+  const { dependencies } = adapters({
+    generate: ({ model }) =>
+      Promise.resolve(
+        model === "local-first" ? { ...listing, title: "Invalid", ...prices } : listing,
+      ),
+  });
+
+  assert.deepEqual(await generateListing(request(), dependencies), {
+    kind: "generated",
+    listing,
+    comps: null,
+  });
+});
+
 test("eBay failure keeps a successful listing with explicit absent comparisons", async () => {
   const { dependencies, attempts } = adapters({
     getComps() {
