@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "portless run next dev",
+    "dev": "varlock run --inject vars -- portless run next dev",
     "build": "next build",
     "start": "next start",
     "check": "pnpm lint && pnpm format:check && pnpm run typecheck && pnpm test",
@@ -50,6 +50,7 @@
     "portless": "0.19.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
+    "varlock": "1.26.0",
     "vitest": "^5.1.2"
   },
   "lint-staged": {
