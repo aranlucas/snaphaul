@@ -78,10 +78,12 @@ and their acceptance criteria are in the [roadmap](ROADMAP.md).
 
 ## Offline checks
 
-`pnpm test` runs Vitest tests in Node and jsdom with synthetic images and mocked
-model/comparison adapters; no OpenRouter or eBay requests are needed. CI runs
-tests, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, a production build,
-and `pnpm test:e2e`. The pinned tester-army/e2e web journey uses synthetic photos,
+Run `pnpm run check` to lint, verify formatting, check types and run Vitest once.
+The tests use synthetic images and mocked model and comparison adapters in Node
+and jsdom. No API credentials or browser installation are needed.
+
+CI runs these checks in parallel, then runs a production build and
+`pnpm test:e2e`. The pinned tester-army/e2e web journey uses synthetic photos,
 controlled API responses and clipboard fixtures without model credentials. On a
 fresh Linux machine, install the pinned Chromium headless shell and system
 libraries with `pnpm test:e2e:install --with-deps`, then run `pnpm build` and
