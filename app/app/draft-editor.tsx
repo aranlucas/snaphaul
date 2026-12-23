@@ -50,7 +50,9 @@ export function DraftEditor({
         type="button"
         className="button button-small button-outline"
         disabled={loading}
-        onClick={() => void copy(label, text)}
+        onClick={() => {
+          copy(label, text).catch(reportError);
+        }}
       >
         <Icon name={copied === label ? "check" : "copy"} />
         {copied === label ? "Copied" : `Copy ${label.toLowerCase()}`}
@@ -209,7 +211,9 @@ export function DraftEditor({
               className="button button-outline"
               key={mp}
               disabled={!canGenerate}
-              onClick={() => void generate(mp)}
+              onClick={() => {
+                generate(mp).catch(reportError);
+              }}
             >
               {MARKETPLACE_CONFIG[mp].name}
               <Icon name="arrow" />

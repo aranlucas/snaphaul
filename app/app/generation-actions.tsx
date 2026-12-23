@@ -63,7 +63,9 @@ export function GenerationActions({
               type="button"
               className="text-button"
               disabled={busy}
-              onClick={() => void generate()}
+              onClick={() => {
+                generate().catch(reportError);
+              }}
             >
               Try again
             </button>
