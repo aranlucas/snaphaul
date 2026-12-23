@@ -8,6 +8,7 @@ type TokenCache = { token: string; expiresAt: number };
 // These are asking prices of similar live listings — labeled honestly in the UI,
 // not claimed as sold prices.
 
+let pendingToken: Promise<string | null> | null = null;
 let tokenCache: TokenCache | null = null;
 
 const TokenResponseSchema = z.object({ access_token: z.string(), expires_in: z.number() });
@@ -18,7 +19,7 @@ const SearchResponseSchema = z.object({
     .optional(),
 });
 
-async function getToken(): Promise<string | null> {
+function getToken(): Promise<string | null> | string | null {
   const id = process.env.EBAY_CLIENT_ID;
   const secret = process.env.EBAY_CLIENT_SECRET;
 
@@ -30,6 +31,14 @@ async function getToken(): Promise<string | null> {
     return tokenCache.token;
   }
 
+  pendingToken ??= requestToken(id, secret).finally(() => {
+    pendingToken = null;
+  });
+
+  return pendingToken;
+}
+
+async function requestToken(id: string, secret: string): Promise<string | null> {
   const res = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
     method: "POST",
     headers: {

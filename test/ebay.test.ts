@@ -51,3 +51,23 @@ for (const [name, response] of [
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 }
+
+test("concurrent comparisons share token acquisition but search separately", async () => {
+  vi.stubEnv("EBAY_CLIENT_ID", "synthetic-id");
+  vi.stubEnv("EBAY_CLIENT_SECRET", "synthetic-secret");
+  const searches: (string | null)[] = [];
+
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    if (input instanceof URL) {
+      searches.push(input.searchParams.get("q"));
+
+      return Promise.resolve(Response.json({}));
+    }
+
+    return Promise.resolve(Response.json({ access_token: "synthetic-token", expires_in: 0 }));
+  });
+
+  await Promise.all([getEbayComps("coat"), getEbayComps("hat")]);
+  expect(searches).toEqual(expect.arrayContaining(["coat", "hat"]));
+  expect(fetch).toHaveBeenCalledTimes(3);
+});

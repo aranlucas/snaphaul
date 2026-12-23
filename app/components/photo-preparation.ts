@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext } from "react";
-import imageCompression from "browser-image-compression";
 import { MAX_IMAGE_BYTES } from "@/lib/listing-contract";
 
 /** Turn a selected photo into the compressed data URL sent for generation. */
 export type PreparePhoto = (file: File) => Promise<string>;
 
-export async function compressPhoto(file: File): Promise<string> {
+async function compressPhoto(file: File): Promise<string> {
+  const { default: imageCompression } = await import("browser-image-compression");
+
   const out = await imageCompression(file, {
     maxSizeMB: 0.4,
     maxWidthOrHeight: 1024,
