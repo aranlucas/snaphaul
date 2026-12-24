@@ -23,7 +23,7 @@ Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs
 
 Before hand-writing general-purpose code, use a well-maintained library: actively released, widely adopted, typed, and a fit for this stack. Reach for one already in the dependencies first. Write custom code for domain logic and for the glue no library covers. A PR that adds a dependency says why it was picked; a PR that hand-writes something a library covers names the library and why it didn't fit.
 
-- Structured AI listing generation → AI SDK (`ai`) with the existing OpenRouter provider.
+- Structured AI listing generation → AI SDK (`ai`) with the existing OpenRouter provider, pointed at ZeroRouter.
 - Runtime validation → `zod` for listing and marketplace data.
 - Client image compression → `browser-image-compression`.
 
@@ -38,8 +38,8 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 
 ## Local verification
 
-Run `pnpm run check:ci` for the full CI suite (about 22 seconds on macOS with
+Run `pnpm run check:ci` for the full CI suite (about 27 seconds on macOS with
 Chromium cached). It runs `check`, installs the Chromium headless shell, builds
 the production app and runs the browser journey. On fresh Linux hosts, first run
 `pnpm test:e2e:install --with-deps` for system libraries. Fixtures replace live
-OpenRouter and eBay calls. This does not exercise deployed BotID or upload CI artifacts.
+ZeroRouter and eBay calls. This does not exercise deployed BotID or upload CI artifacts.

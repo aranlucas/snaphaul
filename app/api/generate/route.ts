@@ -11,28 +11,32 @@ export const runtime = "nodejs";
 
 export const maxDuration = 60;
 
-// Free vision models rotate in/out of OpenRouter's free tier; try in order.
-const MODELS = process.env.OPENROUTER_MODEL
-  ? [process.env.OPENROUTER_MODEL]
-  : [
-      "google/gemma-4-31b-it:free",
-      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      "nvidia/nemotron-nano-12b-v2-vl:free",
-      "google/gemma-4-26b-a4b-it:free",
-    ];
+// ZeroRouter picks a vision model and fails over when a provider errors. It doesn't
+// check the listing schema or cut off a stalled model within our timeout, so ask twice.
+const MODELS = ["auto", "auto"];
 
 export const POST = createGenerateHandler({
   isBot: async () => botProtection.enabled && (await checkBotId()).isBot,
   models: MODELS,
   async generate({ model, prompt, images }) {
-    if (!process.env.OPENROUTER_API_KEY) {
-      throw new Error("Missing OPENROUTER_API_KEY");
+    const { ZEROROUTER_API_KEY: apiKey, ZEROROUTER_BASE_URL: baseURL } = process.env;
+
+    // Without a base URL the provider would send the key and photos to OpenRouter.
+    if (!apiKey || !baseURL) {
+      throw new Error("Missing ZEROROUTER_API_KEY or ZEROROUTER_BASE_URL");
     }
 
-    const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
+    // ZeroRouter speaks OpenRouter's API, so its provider works with another base URL.
+    const zerorouter = createOpenRouter({
+      apiKey,
+      baseURL,
+      // The gateway stores whole requests, photos included, unless told not to.
+      // The privacy policy relies on this header.
+      headers: { "x-zerorouter-omit-trace": "1" },
+    });
 
     const result = await generateText({
-      model: openrouter(model),
+      model: zerorouter.chat(model),
       output: Output.object({ schema: ListingSchema }),
       instructions: SYSTEM_PROMPT,
       messages: [
@@ -47,9 +51,9 @@ export const POST = createGenerateHandler({
       temperature: 0.7,
       maxOutputTokens: 2000,
       maxRetries: 0,
-      // Four attempts plus up to 16 seconds of optional eBay work fit within
+      // Two attempts plus up to 16 seconds of optional eBay work fit within
       // the 60-second route budget, leaving time to validate and serialize.
-      abortSignal: AbortSignal.timeout(9000),
+      abortSignal: AbortSignal.timeout(18_000),
     });
 
     return result.output;

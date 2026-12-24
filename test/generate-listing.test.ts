@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/generate/route";
 import syntheticImages from "@test/synthetic-images.json";
@@ -396,7 +396,8 @@ afterEach(() => {
 });
 
 function mockProviderEnvironment() {
-  vi.stubEnv("OPENROUTER_API_KEY", "synthetic-local-test-key");
+  vi.stubEnv("ZEROROUTER_API_KEY", "synthetic-local-test-key");
+  vi.stubEnv("ZEROROUTER_BASE_URL", "https://zerorouter.test/v1");
   vi.stubEnv("EBAY_CLIENT_ID", "");
   vi.stubEnv("EBAY_CLIENT_SECRET", "");
 }
@@ -438,6 +439,74 @@ test("the route counts one successful generated listing using an offline HTTP ad
   assert.equal(res.cookies.get("sh_used_synthetic")?.value, "9");
   assert.equal(calls, 1);
 });
+
+test("photos go only to ZeroRouter, as images with the listing schema and trace storage off", async () => {
+  mockProviderEnvironment();
+
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      choices: [
+        {
+          index: 0,
+          message: { role: "assistant", content: JSON.stringify(listing) },
+          finish_reason: "stop",
+        },
+      ],
+    }),
+  );
+
+  const res = await POST(
+    new NextRequest("http://localhost/api/generate", {
+      method: "POST",
+      body: JSON.stringify({ marketplace: "ebay", images: [image] }),
+    }),
+  );
+
+  assert.equal(res.status, 200);
+  assert.equal(fetch.mock.calls.length, 1);
+  const sent = new Request(...fetch.mock.calls[0]);
+  assert.equal(sent.url, "https://zerorouter.test/v1/chat/completions");
+  assert.equal(sent.headers.get("authorization"), "Bearer synthetic-local-test-key");
+  assert.equal(sent.headers.get("x-zerorouter-omit-trace"), "1");
+  const body: unknown = await sent.json();
+  expect(body).toMatchObject({
+    model: "auto",
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        strict: true,
+        schema: {
+          properties: { price_range: { items: { type: "number" }, minItems: 2, maxItems: 2 } },
+        },
+      },
+    },
+    messages: [
+      { role: "system" },
+      {
+        role: "user",
+        content: [{ type: "text" }, { type: "image_url", image_url: { url: image } }],
+      },
+    ],
+  });
+});
+
+for (const name of ["ZEROROUTER_API_KEY", "ZEROROUTER_BASE_URL"]) {
+  test(`a missing ${name} sends nothing to any provider`, async () => {
+    mockProviderEnvironment();
+    vi.stubEnv(name, "");
+    const fetch = vi.spyOn(globalThis, "fetch");
+
+    const res = await POST(
+      new NextRequest("http://localhost/api/generate", {
+        method: "POST",
+        body: JSON.stringify({ marketplace: "ebay", images: [image] }),
+      }),
+    );
+
+    assert.equal(res.status, 502);
+    assert.equal(fetch.mock.calls.length, 0);
+  });
+}
 
 test("provider failure through the route does not consume allowance or reveal diagnostics", async () => {
   mockProviderEnvironment();
@@ -534,7 +603,7 @@ test("stalled model is aborted and a fallback produces the listing", async () =>
   assert.equal(calls, 2);
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { listing, comps: null, remaining: 9 });
-}, 14000);
+}, 23000);
 
 test("an unsafe session cookie is replaced before setting response cookies", async () => {
   mockProviderEnvironment();

@@ -74,8 +74,9 @@ export function GenerationActions({
       )}
       {notice && <output className="feedback">{notice}</output>}
       <p className="privacy-note">
-        Photos and details go to OpenRouter and the AI model’s provider to make your draft. Snaphaul
-        doesn’t save them, but the provider may. <Link href="/privacy">Privacy</Link>
+        Photos and details go through ZeroRouter, Snaphaul’s AI gateway, to an AI provider to make
+        your draft. Snaphaul doesn’t save them, but the provider may.{" "}
+        <Link href="/privacy">Privacy</Link>
       </p>
       <p className="fine quota-note">
         The free allowance is based on browser cookies, can reset, and isn’t a per-person quota.
