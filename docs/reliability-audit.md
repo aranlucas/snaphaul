@@ -106,8 +106,8 @@ retained the assertion and all later recovery/reset checks. Browser rerun pendin
 ## Update 2026-12-23: ZeroRouter replaces OpenRouter
 
 Photos/details now cross the ZeroRouter boundary, then reach the AI provider it
-picks. ZeroRouter stores request bodies by default; every call opts out with
-`x-zerorouter-omit-trace: 1`, and a test checks the header. The route makes two
+picks. ZeroRouter stores request bodies for about 14 days, which the privacy policy
+discloses. The route makes two
 18-second attempts instead of four of 9 seconds. The total stays at 36 seconds
 before up to 16 seconds of optional comparisons, within maxDuration 60. Longer
 attempts give the gateway time to fail over between providers itself.

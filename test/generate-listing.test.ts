@@ -440,7 +440,7 @@ test("the route counts one successful generated listing using an offline HTTP ad
   assert.equal(calls, 1);
 });
 
-test("photos go only to ZeroRouter, as images with the listing schema and trace storage off", async () => {
+test("photos go only to ZeroRouter, as images with the listing schema", async () => {
   mockProviderEnvironment();
 
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -467,7 +467,7 @@ test("photos go only to ZeroRouter, as images with the listing schema and trace 
   const sent = new Request(...fetch.mock.calls[0]);
   assert.equal(sent.url, "https://zerorouter.test/v1/chat/completions");
   assert.equal(sent.headers.get("authorization"), "Bearer synthetic-local-test-key");
-  assert.equal(sent.headers.get("x-zerorouter-omit-trace"), "1");
+  assert.equal(sent.headers.has("x-zerorouter-omit-trace"), false);
   const body: unknown = await sent.json();
   expect(body).toMatchObject({
     model: "auto",

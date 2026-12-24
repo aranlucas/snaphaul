@@ -75,7 +75,7 @@ export function GenerationActions({
       {notice && <output className="feedback">{notice}</output>}
       <p className="privacy-note">
         Photos and details go through ZeroRouter, Snaphaul’s AI gateway, to an AI provider to make
-        your draft. Snaphaul doesn’t save them, but the provider may.{" "}
+        your draft. The gateway saves them for about 14 days, and the provider may keep them too.{" "}
         <Link href="/privacy">Privacy</Link>
       </p>
       <p className="fine quota-note">
