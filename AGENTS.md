@@ -8,38 +8,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Scripts: native first
+## Verify
 
-Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs`) or a package script that runs one, take the first rung that works:
+Run `pnpm run check:ci` (about 27 seconds with Chromium cached). On fresh Linux hosts,
+first run `pnpm test:e2e:install --with-deps`. Fixtures replace live ZeroRouter and eBay
+calls. It does not exercise deployed BotID.
 
-1. A flag or subcommand of a tool the repo already uses (`<tool> --help`).
-2. Declarative config for that tool (`next.config.ts`, `postcss.config.mjs`, `vitest.config.mts`, `oxfmt.config.ts`, `pnpm-workspace.yaml`).
-3. A maintained plugin for that tool.
-4. A one-line package.json script that calls a native command.
-5. A test in the existing runner (Vitest), for anything that asserts.
-6. A custom script, only for behavior specific to this repo. Its first comment names the native rung it couldn't use and why. It has a test in the existing runner, and the PR that adds it quotes that comment.
+## Conventions
 
-## Code: libraries first
-
-Before hand-writing general-purpose code, use a well-maintained library: actively released, widely adopted, typed, and a fit for this stack. Reach for one already in the dependencies first. Write custom code for domain logic and for the glue no library covers. A PR that adds a dependency says why it was picked; a PR that hand-writes something a library covers names the library and why it didn't fit.
-
-- Structured AI listing generation → AI SDK (`ai`) with the existing OpenRouter provider, pointed at ZeroRouter.
-- Runtime validation → `zod` for listing and marketplace data.
-- Client image compression → `browser-image-compression`.
-
-## Tests: behavioral protection
-
-- Before adding a test, identify the specific behavior, a credible mistake it should catch, and an independently justified expected result.
-- Prefer small, fast, reliable tests whose failures identify the broken behavior. Use integration/E2E tests for interactions isolated tests cannot establish.
-- Do not reproduce implementation logic in assertions or mocks.
-- Protect contracts, not incidental internal structure.
-- Distinguish temporary development scaffolding from checks worth maintaining.
-- Never delete or weaken a failing test just to make the suite pass.
-
-## Local verification
-
-Run `pnpm run check:ci` for the full CI suite (about 27 seconds on macOS with
-Chromium cached). It runs `check`, installs the Chromium headless shell, builds
-the production app and runs the browser journey. On fresh Linux hosts, first run
-`pnpm test:e2e:install --with-deps` for system libraries. Fixtures replace live
-ZeroRouter and eBay calls. This does not exercise deployed BotID or upload CI artifacts.
+- **Scripts:** before adding a script file or a script entry that runs one, try a flag of an existing tool, its config, a maintained plugin, a one-line native command, then a test in the existing runner. A custom script is only for repo-specific behavior: its first comment says which native option failed and why, it has a test, and the PR quotes that comment.
+- **Libraries:** before hand-writing general-purpose code, use a maintained, typed library, preferring existing dependencies. A PR that adds a dependency says why; a PR that hand-writes covered functionality names the library and why it didn't fit.
+- **Tests:** first state the behavior protected, a credible mistake it should catch, and an independently justified expected result. Test contracts, not internals; don't repeat implementation logic in assertions or mocks. Never delete or weaken a failing test to make the suite pass.
