@@ -14,8 +14,7 @@ work is writing and checking another listing after sourcing and photographing it
 ## Product Purpose
 
 Clear the blank page while keeping the seller in control of the final claims.
-See the [README](README.md) for setup, supported marketplaces and beta boundaries,
-and the [roadmap](ROADMAP.md) for proposed priorities and acceptance criteria.
+See the [README](README.md) for setup, supported marketplaces and beta boundaries.
 
 ## Product Principles
 
