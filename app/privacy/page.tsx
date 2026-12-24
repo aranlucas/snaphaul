@@ -12,12 +12,13 @@ export default function Privacy() {
       <p>
         Photos you upload and the details you type are sent through ZeroRouter, an AI gateway run by
         Snaphaul’s owner, to an AI provider it picks for each draft, such as OpenAI or Google. Some
-        providers pass them on to another company that runs the model. Snaphaul doesn’t store them
-        after the request completes, and it tells ZeroRouter not to save them or your draft.
-        ZeroRouter keeps a record of each request, such as its time, model, and size. AI providers
-        handle what they receive under their own policies. Companies that offer free models may keep
-        what you send, use it to improve their models, and have people review it. Don’t upload
-        photos that show faces, documents, addresses, or anything else you want kept private.
+        providers pass them on to another company that runs the model. The Snaphaul site doesn’t
+        store them after the request completes, but ZeroRouter saves each request, including your
+        photos, details, and draft, for about 14 days so Snaphaul’s owner can review and fix
+        problems. AI providers handle what they receive under their own policies. Companies that
+        offer free models may keep what you send, use it to improve their models, and have people
+        review it. Don’t upload photos that show faces, documents, addresses, or anything else you
+        want kept private.
       </p>
       <p>
         When price comparisons are on, the draft’s title, not your photos, is sent to eBay to find

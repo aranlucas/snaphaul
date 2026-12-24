@@ -30,9 +30,6 @@ export const POST = createGenerateHandler({
     const zerorouter = createOpenRouter({
       apiKey,
       baseURL,
-      // The gateway stores whole requests, photos included, unless told not to.
-      // The privacy policy relies on this header.
-      headers: { "x-zerorouter-omit-trace": "1" },
     });
 
     const result = await generateText({

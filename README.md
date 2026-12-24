@@ -69,9 +69,9 @@ that fails, and preserves a valid listing if optional comparisons fail. The
 route sets an HTTP-only anonymous counter cookie.
 
 Photos and typed details are sent to ZeroRouter, the maintainer's LLM gateway,
-for generation. The application does not persist them. ZeroRouter stores whole
-requests by default, so each call sends `x-zerorouter-omit-trace: 1` to keep only
-metadata such as the model, timing and token counts. It forwards the photos and
+for generation. The application does not persist them. ZeroRouter keeps a trace of
+each request, including the photos, details and draft, for about 14 days, as the
+privacy policy says. It forwards the photos and
 details to whichever AI provider it picks, and free-model providers may retain
 them or train on them.
 

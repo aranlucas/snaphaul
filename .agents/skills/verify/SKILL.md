@@ -20,7 +20,7 @@ createServer(async (request, response) => {
   let body = "";
   for await (const part of request) body += part;
   const images = (body.match(/data:image\/\w+;base64,/g) ?? []).join(" ");
-  console.log(`omit-trace=${request.headers["x-zerorouter-omit-trace"]} ${images}`);
+  console.log(`images=${images}`);
   response.setHeader("content-type", "application/json");
   if (body.includes("FAILBRAND")) return response.writeHead(500).end('{"error":{"message":"secret provider detail"}}');
   const listing = { item_identification: "Jacket", title: "Blue jacket", description: "A blue jacket.", item_specifics: [{ name: "Brand", value: "Fixture" }], tags: ["jacket"], category: "Clothing", price_suggested: 99, price_range: [25, 15], price_reasoning: "Stub", photo_notes: ["Blue"] };
@@ -39,7 +39,7 @@ Ready at `200`. Ports 4408 and 4418 must be free. `$OUT/app.log` must say `Ready
 
 ## Drive
 
-1. Photo to draft. The gateway must log one compressed JPEG with trace storage off. Expect `9 of 10 generations left` and a $15 to $25 range whose suggestion is $25, not $99.
+1. Photo to draft. The gateway must log one compressed JPEG. Expect `9 of 10 generations left` and a $15 to $25 range whose suggestion is $25, not $99.
 
    ```sh
    pw open http://127.0.0.1:4408/app
