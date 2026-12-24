@@ -36,11 +36,11 @@ port 443 and trust a local certificate. Build for production with `pnpm build`.
 
 The API route needs a server-side ZeroRouter key. `pnpm dev` checks the variables in
 [.env.schema](.env.schema) with [Varlock](https://varlock.dev) and gets the key from
-Infisical through `devsecrets`, a script in the maintainer's homelab repo. Without it,
+Infisical, using a login in the maintainer's macOS Keychain. Without that login,
 supply the key yourself:
 
 ```bash
-NO_DEVSECRETS=true ZEROROUTER_API_KEY=... pnpm dev
+NO_INFISICAL=true ZEROROUTER_API_KEY=... pnpm dev
 ```
 
 Supported settings:
