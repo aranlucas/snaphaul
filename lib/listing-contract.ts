@@ -16,7 +16,9 @@ export const ListingSchema = z.object({
   tags: z.array(z.string()),
   category: z.string().describe("Suggested category path"),
   price_suggested: z.number().positive(),
-  price_range: z.tuple([z.number().positive(), z.number().positive()]),
+  // Not a tuple: that becomes a JSON Schema `items` list, which providers' strict
+  // structured-output modes don't document as supported.
+  price_range: z.array(z.number().positive()).length(2).describe("Lowest and highest price"),
   price_reasoning: z
     .string()
     .describe("Short reasoning based on brand, condition, and typical resale value"),

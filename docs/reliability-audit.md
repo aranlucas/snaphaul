@@ -13,7 +13,7 @@ all existing tests, tooling, workflows and product boundaries.
 Public interfaces: four marketplaces, 1–5 compressed photos and optional seller
 fields produce an editable listing, optional asking-price comparisons and advisory
 remaining count. No account, tenant store, database, publishing or history exists.
-Photos/details cross the OpenRouter boundary; eBay receives a title query only.
+Photos/details cross the OpenRouter boundary (ZeroRouter since 2026-12-23, below); eBay receives a title query only.
 HTTP-only cookies are user-controlled advisory accounting, explicitly not a hard
 quota. Drafts are transient; regeneration warns about replacing edits.
 
@@ -102,3 +102,12 @@ the production build. Browser trace/video showed upload, request validation,
 generation, edit and copy succeeding, then a test-only ambiguous alert locator
 on the intentional 502 response. Scoped that locator by its expected error text;
 retained the assertion and all later recovery/reset checks. Browser rerun pending.
+
+## Update 2026-12-23: ZeroRouter replaces OpenRouter
+
+Photos/details now cross the ZeroRouter boundary, then reach the AI provider it
+picks. ZeroRouter stores request bodies by default; every call opts out with
+`x-zerorouter-omit-trace: 1`, and a test checks the header. The route makes two
+18-second attempts instead of four of 9 seconds. The total stays at 36 seconds
+before up to 16 seconds of optional comparisons, within maxDuration 60. Longer
+attempts give the gateway time to fail over between providers itself.
