@@ -38,7 +38,7 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 
 ## Local verification
 
-Run `pnpm run check:ci` for the full CI suite (about 22 seconds on macOS with
+Run `pnpm run check:ci` for the full CI suite (about 27 seconds on macOS with
 Chromium cached). It runs `check`, installs the Chromium headless shell, builds
 the production app and runs the browser journey. On fresh Linux hosts, first run
 `pnpm test:e2e:install --with-deps` for system libraries. Fixtures replace live
