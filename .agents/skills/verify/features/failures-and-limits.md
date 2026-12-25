@@ -26,7 +26,7 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
    equal "model calls" "$(($(count_events model) - before))" 2
    ```
 
-2. Let both tries fail. The edited title stays, the provider's own words never show, and the allowance is the same.
+2. Let both tries fail. The edited title stays, the provider's own words never show, and the allowance is the same. The next draft proves that: it costs the second generation, not the third.
 
    ```sh
    act fill "getByLabel('Title Editable')" "My edited title"; before=$(count_events model)
@@ -36,6 +36,7 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
    equal "provider words" "$(read_page '() => document.body.textContent.includes("secret")')" false
    act run-code 'async page => { await page.evaluate(() => scrollTo(0, 0)); }'; act screenshot --full-page --filename=failed.png
    equal "console errors" "$(pw --raw console error | grep -c '^\[ERROR\].*502')" 1
+   set_brand Fixture; press_button 'Generate a new draft'; has_text '8 of 10 generations left'
    ```
 
 3. Cancel a slow answer. The message comes at once, and the late answer changes nothing.
@@ -47,10 +48,10 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
    stayed_quiet
    ```
 
-4. Use the last generation, then try once more. The cookie has to be the server's own.
+4. Make a draft: the cancelled one was free. Then use the last generation and try once more. The cookie has to be the server's own.
 
    ```sh
-   set_brand Fixture; press_button 'Generate my listing'; has_text '10 generations left'
+   set_brand Fixture; press_button 'Generate my listing'; has_text '9 of 10 generations left'
    act run-code 'async page => { const context = page.context(); const used = (await context.cookies()).find((c) => c.name.startsWith("sh_used_")); await context.addCookies([{ ...used, value: "9" }]); }'
    press_button 'Generate a new draft'; has_text '0 of 10 generations left'
    equal "locked" "$(read_page '() => document.querySelector(".generate-button").disabled')" true
@@ -70,7 +71,7 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
    equal "other marketplace" "$(post_api -d "$(jq -nc --arg p "$png" '{marketplace:"amazon",images:[$p]}')")" "$bad"
    head -c 9000000 /dev/zero | tr '\0' 'x' > "$RUN/big"
    equal "9 MB" "$(post_api --data-binary @"$RUN/big")" '{"error":"Request is too large"} 413'
-   equal "used up" "$(post_api -b 'sh_session=v; sh_used_v=10' -d "$(jq -nc --arg p "$png" '{marketplace:"etsy",images:[$p]}')")" "{\"error\":\"You've used all 10 free generations. Unlimited access is coming soon!\"} 429"
+   equal "used up" "$(post_api -b 'sh_session=v; sh_used_v=10' -d "$(jq -nc --arg p "$png" '{marketplace:"etsy",images:[$p]}')")" '{"error":"You'"'"'ve used all 10 free generations. Unlimited access is coming soon!"} 429'
    equal "model calls" "$(($(count_events model) - before))" 0
    equal "good request" "$(post_api -d "$(jq -nc --arg p "$png" '{marketplace:"etsy",images:[$p]}')" | jq -r '"\(.listing.title) \(.remaining)"' 2> /dev/null | head -1)" "Blue jacket for Etsy 9"
    equal "9 MB in pieces" "$(post_api -H 'transfer-encoding: chunked' --data-binary @"$RUN/big")" '{"error":"Request is too large"} 413'; post_api -d '{}' > /dev/null

@@ -35,10 +35,11 @@ Preconditions: Launch, Helpers and Doctor have passed in this shell.
    press_button 'Remove tag a tag that is far too long for Etsy'; equal "tags after" "$(tag_line)" "jacket"
    ```
 
-3. Edit the title and copy it. The clipboard is a stand-in in the page, so your own clipboard stays as it is.
+3. Type a title that is too long for Etsy, then a short one, and copy it. The clipboard is a stand-in in the page, so your own clipboard stays as it is.
 
    ```sh
    act eval '() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copied = text; } } }); }'
+   act fill "getByLabel('Title Editable')" "$(printf 'x%.0s' $(seq 141))"; has_text '141 / 140 characters · Over the marketplace limit'
    act fill "getByLabel('Title Editable')" "My edited title"; press_button 'Copy title'; has_text 'Title copied.'
    equal "copied" "$(read_page '() => window.copied')" "My edited title"
    press_button 'Copy full listing'; has_text 'Full listing copied.'
