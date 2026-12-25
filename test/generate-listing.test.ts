@@ -563,6 +563,15 @@ test("stalled model is aborted and a fallback produces the listing", async () =>
   mockProviderEnvironment();
   let calls = 0;
   let aborted = false;
+  const deadlines: AbortController[] = [];
+
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    const deadline = new AbortController();
+    deadlines.push(deadline);
+
+    return deadline.signal;
+  });
+
   vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
     calls++;
 
@@ -576,6 +585,9 @@ test("stalled model is aborted and a fallback produces the listing", async () =>
           },
           { once: true },
         );
+
+        // The first model stalls until its deadline passes.
+        deadlines[0]?.abort(new DOMException("The operation timed out", "TimeoutError"));
       });
     }
 
@@ -599,11 +611,12 @@ test("stalled model is aborted and a fallback produces the listing", async () =>
     }),
   );
 
+  expect(timeout).toHaveBeenCalledWith(18_000);
   assert.equal(aborted, true);
   assert.equal(calls, 2);
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { listing, comps: null, remaining: 9 });
-}, 23000);
+});
 
 test("an unsafe session cookie is replaced before setting response cookies", async () => {
   mockProviderEnvironment();
