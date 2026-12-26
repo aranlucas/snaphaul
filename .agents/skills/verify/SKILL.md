@@ -14,24 +14,29 @@ Run everything from the repository root in one zsh or bash shell. Needs `pnpm`, 
 The run builds a copy of your working tree, without ignored files and `.env*`, in a folder of its own, with an empty home folder and none of your shell's variables. The checkout stays untouched and two runs can go side by side. Only this step uses the network, for packages and the page's Google fonts.
 
 ```sh
-REPO=$PWD NAME=verify.snaphaul URL= CHECKED= PROXY_PORT= SUMS= EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}
-RUN=$(mktemp -d) && RUN=$(cd "$RUN" && pwd -P) || RUN=
+REPO=$PWD NAME=verify.snaphaul URL= CHECKED= PROXY_PORT= SUMS= EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)} || EVIDENCE=
+RUN=$(mktemp -d) && [ -n "$RUN" ] && RUN=$(cd "$RUN" && pwd -P) || RUN=
+[ -n "$EVIDENCE" ] && mkdir -p "$EVIDENCE" && EVIDENCE=$(cd "$EVIDENCE" && pwd -P) || EVIDENCE=
 COPY=$RUN/app LOG=$EVIDENCE/server.jsonl
-clean_env() { [ -n "$RUN" ] && env -i PATH="$PATH" HOME="$RUN/home" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 HUSKY=0 NEXT_TELEMETRY_DISABLED=1 PORTLESS_STATE_DIR="$RUN/portless" PORTLESS_HTTPS=0 PORTLESS_SYNC_HOSTS=0 PORTLESS_PORT="$PROXY_PORT" "$@" < /dev/null; }
+HOLD="--import=data:text/javascript,process.getBuiltinModule('fs').openSync(process.env.VERIFY_MARKER%2C'r+')"
+clean_env() { [ -n "$RUN" ] && env -i PATH="$PATH" HOME="$RUN/home" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 HUSKY=0 VERIFY_MARKER="$RUN/.verify-run" NODE_OPTIONS="$HOLD" NEXT_TELEMETRY_DISABLED=1 PORTLESS_STATE_DIR="$RUN/portless" PORTLESS_HTTPS=0 PORTLESS_SYNC_HOSTS=0 PORTLESS_PORT="$PROXY_PORT" "$@" < /dev/null; }
 list_sources() { (cd "${REPO:?}" && comm -23 <(git -c core.quotePath=false ls-files -co --exclude-standard | sort -u) <(git -c core.quotePath=false ls-files -d | sort -u) | grep -vE '(^|/)\.env[^/]*$'); }
 sum_sources() { list_sources | (cd "${1:?}" && tr '\n' '\0' | xargs -0 shasum 2> /dev/null); }
 unused_port() { node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 run_portless() { clean_env "$COPY/node_modules/.bin/portless" "$@"; }
-serve_copy() { cd "$COPY" && run_portless run --no-worktree --name $NAME env ZEROROUTER_API_KEY=stand-in ZEROROUTER_BASE_URL=http://gateway.invalid/v1 EBAY_CLIENT_ID=stand-in EBAY_CLIENT_SECRET=stand-in VERIFY_LOG="$LOG" NODE_OPTIONS="--import=$COPY/test/verify/outside.mts" node node_modules/next/dist/bin/next start --hostname 127.0.0.1; }
+serve_copy() { cd "$COPY" && run_portless run --no-worktree --name "$NAME" env ZEROROUTER_API_KEY=stand-in ZEROROUTER_BASE_URL=http://gateway.invalid/v1 EBAY_CLIENT_ID=stand-in EBAY_CLIENT_SECRET=stand-in VERIFY_LOG="$LOG" NODE_OPTIONS="$HOLD --import=$COPY/test/verify/outside.mts" node node_modules/next/dist/bin/next start --hostname 127.0.0.1; }
+run_key() { printf '%s\n' "$RUN" "$REPO" "$EVIDENCE" && LC_ALL=C ls -di "$RUN" "$EVIDENCE"; }
 launch() {
-  [ -n "$RUN" ] && [ -n "$EVIDENCE" ] && grep -qs '"name": "snaphaul"' "$REPO/package.json" || { echo "STOP: not in the repository root, or no temporary folder"; return 1; }
-  : > "$RUN/.verify-run" && mkdir -p "$EVIDENCE" "$RUN/home" "$COPY" && : > "$LOG" || return 1
+  [ -n "$RUN" ] && [ "$COPY" = "$RUN/app" ] && [ -n "$EVIDENCE" ] && grep -qs '"name": "snaphaul"' "$REPO/package.json" || { echo "STOP: not in the repository root, or no temporary folder"; return 1; }
+  case "$EVIDENCE/" in "$RUN/"*) return 1;; esac
+  mkdir "$RUN/home" "$COPY" && run_key > "$RUN/.verify-run" && : > "$LOG" || return 1
   SUMS=$(sum_sources "$REPO"); list_sources | tar -C "$REPO" -cf "$RUN/copy.tar" -T - && tar -xf "$RUN/copy.tar" -C "$COPY" || return 1
   (cd "$COPY" && clean_env pnpm install --frozen-lockfile && clean_env pnpm build && clean_env npm install --silent --prefix "$RUN/cli" @playwright/cli@0.1.27) > "$EVIDENCE/build.log" 2>&1 || return 1
-  PROXY_PORT=$(unused_port) URL=http://$NAME.localhost:$PROXY_PORT; serve_copy > "$EVIDENCE/app.log" 2>&1 & local app=$!
-  for i in $(seq 60); do sleep 0.5; curl -sf -m 10 -o /dev/null "$URL/" && return 0; kill -0 $app || return 1; done; return 1
+  PROXY_PORT=$(unused_port) && [ -n "$PROXY_PORT" ] || return 1
+  URL=http://$NAME.localhost:$PROXY_PORT; serve_copy > "$EVIDENCE/app.log" 2>&1 & local app=$!
+  for i in $(seq 60); do sleep 0.5; curl -sf -m 10 -o /dev/null "$URL/" && return 0; kill -0 "$app" || return 1; done; return 1
 }
-printf 'RUN=%q REPO=%q EVIDENCE=%q\n' "$RUN" "$REPO" "$EVIDENCE"; launch; echo "launch $?"
+printf 'RUN=%q REPO=%q EVIDENCE=%q\n' "$RUN" "$REPO" "$EVIDENCE"; launch && echo "launch 0" || { echo "launch failed"; false; }
 ```
 
 `launch 0` means that something answers; Doctor proves that it is this app. Otherwise read `build.log` and `app.log` in `$EVIDENCE`, clean up and stop. After an edit: Clean up, then Launch, Helpers and Doctor again.
@@ -66,20 +71,28 @@ stayed_quiet() {
 ## Doctor
 
 ```sh
-checks() {
-  local route server build
-  run_portless doctor > "$EVIDENCE/portless.txt" && [ "$(lsof -nP -t -iTCP:"$PROXY_PORT" -sTCP:LISTEN | sort -u)" = "$(cat "$RUN/portless/proxy.pid")" ] && echo "proxy is ours" &&
+checks() (
+  set -o pipefail
+  local listeners route server build
+  run_portless doctor > "$EVIDENCE/portless.txt" && listeners=$(lsof -nP -t -iTCP:"$PROXY_PORT" -sTCP:LISTEN | sort -u) && [ -n "$listeners" ] && [ "$listeners" = "$(cat "$RUN/portless/proxy.pid")" ] && echo "proxy is ours" &&
     route=$(run_portless list --json | jq -er --arg h "$NAME.localhost" '.routes[] | select(.hostname == $h) | "\(.pid) \(.port)"') && ps -ww -o command= -p "${route% *}" | grep -qF "$RUN/" && echo "route is ours" &&
-    server=$(lsof -nP -t -iTCP:"${route#* }" -sTCP:LISTEN) && [ "$(lsof -nP -a -p "$server" -d cwd -Fn | grep '^n')" = "n$COPY" ] && echo "server runs in the copy" &&
-    [ "$(lsof -nP -iTCP:"${route#* },$PROXY_PORT" -sTCP:LISTEN -Fn | grep '^n' | sort -u | grep -vE '^n(127\.0\.0\.1|\[::1\]):' | wc -l | tr -d ' ')" = 0 ] && echo "servers listen on this machine only" &&
+    server=$(lsof -nP -t -iTCP:"${route#* }" -sTCP:LISTEN) && listeners=$(lsof -nP -a -p "$server" -d cwd -Fn | grep '^n') && [ "$listeners" = "n$COPY" ] && echo "server runs in the copy" &&
+    listeners=$(lsof -nP -iTCP:"${route#* },$PROXY_PORT" -sTCP:LISTEN -Fn) &&
+    printf '%s\n' "$listeners" | awk -v a="${route#* }" -v b="$PROXY_PORT" '/^n/ { if ($0 !~ /^n(127\.0\.0\.1|\[::1\]):/) bad=1; seen[$NF]=1 } END { exit (bad || !(a in seen && b in seen)) }' FS=: && echo "servers listen on this machine only" &&
     [ "$(jq -r --arg p "$server" 'select(.event == "armed" and (.pid | tostring) == $p) | .event' "$LOG")" = armed ] && echo "server cannot leave the machine" &&
     build=_next/static/$(cat "$COPY/.next/BUILD_ID")/_buildManifest.js && curl -sf -m 10 "$URL/$build" | cmp - "$COPY/.next/${build#_next/}" && echo "server has this build" &&
     [ -n "$SUMS" ] && [ "$SUMS" = "$(sum_sources "$REPO")" ] && [ "$SUMS" = "$(sum_sources "$COPY")" ] && echo "build is current" &&
     printf '{"browser":{"isolated":true,"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost"]}}}' > "$RUN/browser.json" &&
     raw_browser open --config="$RUN/browser.json" "$URL/app" > /dev/null && [ "$(raw_browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Snaphaul — Photos in, listing drafts out\"" ] && echo "browser shows it" &&
     [ "$(raw_browser --raw eval '() => fetch("http://192.0.2.1/", { signal: AbortSignal.timeout(5000) }).catch((error) => error.name + ": " + error.message)')" = '"TypeError: Failed to fetch"' ] && echo "browser cannot leave the machine"
+)
+doctor() {
+  CHECKED=
+  [ -n "$EVIDENCE" ] && [ -n "$RUN" ] && [ "$COPY" = "$RUN/app" ] && [ -n "$PROXY_PORT" ] && [ "$URL" = "http://$NAME.localhost:$PROXY_PORT" ] || return 1
+  (set -o pipefail; run_key | cmp - "$RUN/.verify-run") || return 1
+  checks > "$EVIDENCE/doctor.txt" 2>&1 && CHECKED=1
+  cat "$EVIDENCE/doctor.txt"; [ -n "$CHECKED" ] || { echo "STOP: Doctor failed after the last line above"; return 1; }
 }
-doctor() { CHECKED=; checks > "$EVIDENCE/doctor.txt" 2>&1 && CHECKED=1; cat "$EVIDENCE/doctor.txt"; [ -n "$CHECKED" ] || { echo "STOP: Doctor failed after the last line above"; return 1; }; }
 doctor
 ```
 
@@ -98,26 +111,52 @@ Everything goes in `$EVIDENCE`, outside the repository: screenshots, logs, and `
 In a new shell, paste the `RUN=… REPO=… EVIDENCE=…` line that Launch printed first.
 
 ```sh
+run_key() { printf '%s\n' "$RUN" "$REPO" "$EVIDENCE" && LC_ALL=C ls -di "$RUN" "$EVIDENCE"; }
+valid_run() (
+  set -o pipefail
+  [ -n "$RUN" ] && [ -n "$REPO" ] && [ -n "$EVIDENCE" ] && [ -d "$EVIDENCE" ] &&
+    [ "$(cd "$RUN" && pwd -P)" = "$RUN" ] && [ -f "$RUN/.verify-run" ] && [ ! -L "$RUN/.verify-run" ] &&
+    run_key | cmp - "$RUN/.verify-run"
+)
 list_ours() {
-  { cd /; ps -axww -o pid=,ppid=,command=; echo "== folders"; lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null; } | (cd / && RUN=${RUN:?} ME=$$ awk '
-    /^== folders$/ { folders = 1; next }
-    !folders { pid = $1; parent[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ /, ""); command[pid] = $0; if (index($0, ENVIRON["RUN"] "/")) hit[pid] = 1; next }
-    /^p/ { pid = substr($0, 2); folder[pid] = 1 }
-    /^n/ && index(substr($0, 2) "/", ENVIRON["RUN"] "/") == 1 { hit[pid] = 1 }
-    END { me = ENVIRON["ME"]; if ((me in command) + (me in folder) < 2) exit 1; for (pid in hit) mine[pid] = command[pid] != command[me] || parent[pid] == 1 || ((me in hit) == 0 && command[parent[pid]] == command[me]); for (p = me; p > 1; p = parent[p]) mine[p] = 0; for (pid in mine) if (mine[pid]) print pid }')
+  local processes folders files uid
+  uid=$(id -u) && processes=$(ps -axww -o pid=,ucomm=,command=) &&
+    folders=$(lsof -a -u "$uid" -d cwd -Fpn) && files=$(lsof -Fpna "$RUN/.verify-run") || return 1
+  printf '%s\n' "$processes" '== folders' "$folders" '== files' "$files" | RUN="$RUN" ME=$$ awk '
+    /^== / { if (pending) exit 1; mode=$2; next }
+    !mode { pid=$1; live[pid]=$2; rows++; if (index($0, ENVIRON["RUN"] "/")) busy[pid]=1; next }
+    /^p/ { if (pending || $0 !~ /^p[0-9]+$/) exit 1; pid=substr($0,2); accessMode=""; pending=1; next }
+    /^a/ { accessMode=$0; pending=1; next }
+    /^n/ { pending=0; name=substr($0,2)
+      if (mode=="folders") { cwd[pid]=1; dirs++; if (index(name "/", ENVIRON["RUN"] "/")==1) busy[pid]=1 }
+      else if (name!=ENVIRON["RUN"] "/.verify-run") exit 1
+      else if (accessMode=="au") owned[pid]=1
+      else if (accessMode=="ar") witness[pid]=1; else exit 1 }
+    END { me=ENVIRON["ME"]; if (pending || rows<2 || dirs<2 || !live[me] || !cwd[me] || !witness[me]) exit 1
+      for (p in owned) { if (live[p]!="node" || !cwd[p] || p==me) exit 1; if (!first) first=p }
+      if (first) print first; else for (p in busy) { print "busy"; break } }'
 }
 clean_up() {
-  [ -n "$RUN" ] && [ -f "$RUN/.verify-run" ] || { echo "STOP: RUN is not the folder of a run"; return 1; }
-  list_ours > /dev/null || { echo "STOP: ps or lsof does not work here; nothing was stopped or removed"; return 1; }
-  list_ours | xargs kill 2> /dev/null; for i in $(seq 20); do [ -z "$(list_ours)" ] && break; sleep 0.5; done
-  list_ours | xargs kill -9 2> /dev/null; sleep 0.5; local left; left=$(list_ours) && [ -z "$left" ] && echo "all processes stopped" || { echo "STILL RUNNING:" $left; return 1; }
-  rm -rf "${RUN:?}" && CHECKED= && echo "run folder removed" || { echo "STILL THERE: $RUN"; return 1; }
-  ls "$EVIDENCE"; echo "evidence: $EVIDENCE"; git -C "${REPO:?}" --no-pager status --short
+  local left=unknown holder i
+  valid_run || { echo "STOP: invalid run"; return 1; }
+  for i in {1..20}; do
+    left=$(list_ours) || { echo "STOP: incomplete process inspection"; return 1; }
+    [ -n "$left" ] || break
+    case "$left" in
+      busy*) sleep 0.5;;
+      ''|*[!0-9]*) return 1;;
+      *) [ "$left" -gt 1 ] && holder=$(lsof -a -p "$left" -t "$RUN/.verify-run") &&
+           [ "$holder" = "$left" ] && kill "$left" || return 1;;
+    esac
+  done 9<"$RUN/.verify-run" || return 1
+  [ -z "$left" ] && valid_run && rm -rf "${RUN:?}" || { echo "STOP: retained $RUN"; return 1; }
+  CHECKED=; echo "all processes stopped, run folder removed"
+  ls "$EVIDENCE" && echo "evidence: $EVIDENCE" && git -C "$REPO" --no-pager status --short
 }
 clean_up
 ```
 
-`list_ours` finds processes by the run folder's unique name, in their command or as their working folder, so this also works after a crash or Ctrl-C. It fails when `ps` or `lsof` does not show this shell itself, as in a sandbox that blocks them. Keep `$EVIDENCE`. The checkout must show only your own changes.
+Launch keeps the marker open in Node processes, including the detached proxy. Cleanup checks the shell's read-only marker and signals only processes still holding the marker. Other users of the folder block removal. After an interruption or inspection failure, keep the run and evidence and retry cleanup.
 
 ## Report
 
