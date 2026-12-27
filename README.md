@@ -1,6 +1,8 @@
-# Snaphaul 📸 · Snap a photo. Get a listing that sells.
+# Snaphaul
 
 [![CI](https://github.com/aranlucas/snaphaul/actions/workflows/ci.yml/badge.svg)](https://github.com/aranlucas/snaphaul/actions/workflows/ci.yml)
+
+[Draft a listing](https://snaphaul.lucasarango.space/)
 
 Snaphaul turns one to five item photos into an editable marketplace listing for
 eBay, Etsy, Poshmark, or Mercari, with a suggested price range.
@@ -38,12 +40,12 @@ NO_INFISICAL=true ZEROROUTER_API_KEY=... pnpm dev
 
 Supported settings:
 
-| Variable                                | Required | Purpose                                                                                 |
-| --------------------------------------- | -------- | --------------------------------------------------------------------------------------- |
-| `ZEROROUTER_API_KEY`                    | yes      | Vision model access for listing generation.                                             |
-| `ZEROROUTER_BASE_URL`                   | yes      | Gateway URL, `https://zerorouter.fly.dev/v1`. `pnpm dev` sets it; deployments must too. |
-| `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` | no       | Enables live eBay Browse API asking-price comps.                                        |
-| `APP_URL`                               | no       | Metadata base URL; defaults to the deployed app URL.                                    |
+| Variable                                | Required | Purpose                                                                                       |
+| --------------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `ZEROROUTER_API_KEY`                    | yes      | Vision model access for listing generation.                                                   |
+| `ZEROROUTER_BASE_URL`                   | yes      | Gateway URL, `https://router.lucasarango.space/v1`. `pnpm dev` sets it; deployments must too. |
+| `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` | no       | Enables live eBay Browse API asking-price comps.                                              |
+| `APP_URL`                               | no       | Metadata base URL; defaults to the deployed app URL.                                          |
 
 Without eBay credentials the UI still shows the model's estimate. When enabled,
 comps are asking prices from live listings, not sold-price evidence.

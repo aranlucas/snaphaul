@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const defaultAppUrl = "https://snaphaul-ten.vercel.app";
+const defaultAppUrl = "https://snaphaul.lucasarango.space";
 const configuredUrl = process.env.APP_URL;
 const appUrl = URL.parse(configuredUrl ?? "") ?? new URL(defaultAppUrl);
 
