@@ -27,7 +27,7 @@ export const ListingSchema = z.object({
 
 export type Listing = z.infer<typeof ListingSchema>;
 
-export const CompsSchema = z.object({
+const CompsSchema = z.object({
   count: z.number(),
   median: z.number(),
   p25: z.number(),

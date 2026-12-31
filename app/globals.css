@@ -18,10 +18,7 @@
   --radius: 12px;
 }
 @theme inline {
-  --color-background: var(--paper);
-  --color-foreground: var(--ink);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 * {
   box-sizing: border-box;
