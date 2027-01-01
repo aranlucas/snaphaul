@@ -35,6 +35,18 @@ async function* prepareBatch(files: File[], slots: number, prepare: PreparePhoto
   }
 }
 
+/** Spreadsheets and word processors copy text together with a picture of it. */
+function pastesText({ target, clipboardData }: ClipboardEvent) {
+  const inTextField =
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && target.type === "text");
+
+  // A copied image has only HTML beside it, and a copied file only its name as plain text.
+  const types = new Set(Array.from(clipboardData?.items ?? [], (item) => item.type));
+
+  return inTextField && types.has("text/plain") && types.has("text/html");
+}
+
 export function usePhotoUpload(
   request: RefObject<AbortController | null>,
   changed: () => void,
@@ -118,6 +130,10 @@ export function usePhotoUpload(
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
+      if (pastesText(event)) {
+        return;
+      }
+
       const files = Array.from(event.clipboardData?.items ?? [])
         .filter((i) => i.kind === "file")
         .map((i) => i.getAsFile())

@@ -347,3 +347,85 @@ test("Etsy flags excess tags and long phrases until the seller removes them", as
   expect(screen.getByText("vintage denim jacket")).toBeDefined();
   expect(screen.queryByText(/Over 20 characters/)).toBeNull();
 });
+
+test("the chosen marketplace stays selected while its draft generates", async () => {
+  const response = Promise.withResolvers<void>();
+  stubGenerationService(response.promise);
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("radio", { name: "Etsy" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  await screen.findByRole("button", { name: "Cancel" });
+  expect(screen.getByRole("radio", { name: "Etsy" })).toHaveProperty("checked", true);
+  response.resolve();
+  await screen.findByRole("heading", { name: "Etsy draft" });
+  expect(screen.getByRole("radio", { name: "Etsy" })).toHaveProperty("checked", true);
+});
+
+function pasteInto(target: Element, types: Record<string, File | string>) {
+  const items = Object.entries(types).map(([type, value]) => ({
+    kind: value instanceof File ? "file" : "string",
+    type,
+    getAsFile: () => (value instanceof File ? value : null),
+  }));
+
+  // fireEvent returns false when the page cancels the browser's own paste.
+  return fireEvent.paste(target, { clipboardData: { items } });
+}
+
+const screenshot = new File(["synthetic"], "image.png", { type: "image/png" });
+
+// Spreadsheets and word processors put a picture of the selection beside its text.
+test("pasting copied cells into a field pastes their text, not a picture of them", () => {
+  const prepare = vi.fn<PreparePhoto>().mockResolvedValue(jpeg);
+  renderStudio(prepare);
+
+  const cells = { "text/plain": "Waist 32 in", "text/html": "<td>", "image/png": screenshot };
+
+  expect(pasteInto(screen.getByLabelText("Size / measurements"), cells)).toBe(true);
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+test("pasting an image adds a photo, even from inside a field", async () => {
+  renderStudio();
+
+  const image = { "text/html": "<img>", "image/png": screenshot };
+
+  expect(pasteInto(screen.getByLabelText("Brand"), image)).toBe(false);
+  await screen.findByText("1 photo added.");
+  pasteInto(document.body, { "text/plain": "caption", "image/png": screenshot });
+  await screen.findByText("2 photos added.");
+  // A file copied from a file manager carries its name as text.
+  pasteInto(screen.getByLabelText("Brand"), { "text/plain": "image.png", "image/png": screenshot });
+  await screen.findByText("3 photos added.");
+});
+
+test("prices with cents show and copy both decimal places", async () => {
+  const listing = {
+    item_identification: "Synthetic item",
+    title: "Blue jacket",
+    description: "Synthetic description",
+    item_specifics: [],
+    tags: [],
+    category: "Clothing",
+    price_suggested: 24.5,
+    price_range: [20, 29.9],
+    price_reasoning: "Synthetic estimate",
+    photo_notes: [],
+  };
+
+  const comps = { count: 6, median: 27.5, p25: 19.99, p75: 30 };
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ listing, comps })));
+  renderStudio()("item.png");
+  await screen.findByText("1 photo added.");
+  fireEvent.click(screen.getByRole("button", { name: "Generate my listing" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Copy price" }));
+  await screen.findByText("Price copied.");
+
+  expect(writeText).toHaveBeenCalledWith("$24.50");
+  expect(screen.getByText("Range $20–$29.90")).toBeDefined();
+  expect(screen.getByText(/ask a median of \$27\.50 \(\$19\.99–\$30\)/)).toBeDefined();
+});

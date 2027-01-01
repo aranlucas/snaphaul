@@ -161,7 +161,10 @@ export default function GeneratorPage() {
         <div className="studio-grid">
           <form
             className="source-panel"
-            action={() => {
+            // Not a form action: React resets the form after one, which puts the
+            // marketplace radios back on their first choice while the draft generates.
+            onSubmit={(event) => {
+              event.preventDefault();
               generate().catch(() => setError("Couldn’t generate a draft. Try again."));
             }}
           >
