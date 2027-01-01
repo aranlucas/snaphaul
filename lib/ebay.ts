@@ -8,6 +8,8 @@ type TokenCache = { token: string; expiresAt: number };
 // These are asking prices of similar live listings — labeled honestly in the UI,
 // not claimed as sold prices.
 
+const MAX_QUERY_LENGTH = 90;
+
 let pendingToken: Promise<string | null> | null = null;
 let tokenCache: TokenCache | null = null;
 
@@ -63,9 +65,22 @@ async function requestToken(id: string, secret: string): Promise<string | null> 
 }
 
 function percentile(sorted: number[], p: number): number {
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.round((p / 100) * (sorted.length - 1))));
+  const position = (p / 100) * (sorted.length - 1);
+  const below = sorted[Math.floor(position)];
+  const above = sorted[Math.ceil(position)];
 
-  return sorted[idx];
+  return Math.round((below + (above - below) * (position % 1)) * 100) / 100;
+}
+
+/** eBay looks for every word, so half a word at the cut would rule out real matches. */
+function searchQuery(title: string): string {
+  if (title.length <= MAX_QUERY_LENGTH) {
+    return title;
+  }
+
+  const end = title.lastIndexOf(" ", MAX_QUERY_LENGTH);
+
+  return title.slice(0, end > 0 ? end : MAX_QUERY_LENGTH);
 }
 
 export async function getEbayComps(query: string): Promise<Comps | null> {
@@ -77,7 +92,7 @@ export async function getEbayComps(query: string): Promise<Comps | null> {
     }
 
     const url = new URL("https://api.ebay.com/buy/browse/v1/item_summary/search");
-    url.searchParams.set("q", query.slice(0, 90));
+    url.searchParams.set("q", searchQuery(query));
     url.searchParams.set("limit", "40");
     url.searchParams.set("filter", "conditionIds:{1000|1500|2000|2500|3000|4000|5000}");
 

@@ -13,8 +13,12 @@ export type Draft = {
   edited: boolean;
 };
 
+function usd(amount: number) {
+  return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+}
+
 function fullListingText(l: Listing) {
-  return `${l.title}\n\n${l.description}\n\nItem specifics:\n${l.item_specifics.map((s) => `${s.name}: ${s.value}`).join("\n")}\n\nCategory: ${l.category}\nTags: ${l.tags.join(", ")}\nSuggested price: $${l.price_suggested} (range $${l.price_range[0]}–${l.price_range[1]})`;
+  return `${l.title}\n\n${l.description}\n\nItem specifics:\n${l.item_specifics.map((s) => `${s.name}: ${s.value}`).join("\n")}\n\nCategory: ${l.category}\nTags: ${l.tags.join(", ")}\nSuggested price: ${usd(l.price_suggested)} (range ${usd(l.price_range[0])}–${usd(l.price_range[1])})`;
 }
 
 type DraftEditorProps = {
@@ -202,19 +206,19 @@ export function DraftEditor({
       <aside className="price-guidance">
         <div className="editor-label">
           <h3>Suggested price · USD</h3>
-          {copyButton("Price", `$${listing.price_suggested}`)}
+          {copyButton("Price", usd(listing.price_suggested))}
         </div>
         <div className="price-line">
-          <strong>${listing.price_suggested}</strong>
+          <strong>{usd(listing.price_suggested)}</strong>
           <span>
-            Range ${listing.price_range[0]}–${listing.price_range[1]}
+            Range {usd(listing.price_range[0])}–{usd(listing.price_range[1])}
           </span>
         </div>
         <p>{listing.price_reasoning}</p>
         {comps && (
           <p className="comps-note">
-            {comps.count} live eBay listings ask a median of ${comps.median} (${comps.p25}
-            –${comps.p75}). Asking prices aren’t sold prices.
+            {comps.count} live eBay listings ask a median of {usd(comps.median)} ({usd(comps.p25)}–
+            {usd(comps.p75)}). Asking prices aren’t sold prices.
           </p>
         )}
         <p className="fine">
